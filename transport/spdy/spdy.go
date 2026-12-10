@@ -23,10 +23,10 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/util/httpstream"
-	httpstreamspdy "k8s.io/apimachinery/pkg/util/httpstream/spdy"
 	restclient "k8s.io/client-go/rest"
 	"k8s.io/klog/v2"
 	streamhttp "k8s.io/streaming/pkg/httpstream"
+	streamspdy "k8s.io/streaming/pkg/httpstream/spdy"
 )
 
 // Upgrader validates a response from the server after a SPDY upgrade.
@@ -45,11 +45,11 @@ func RoundTripperFor(config *restclient.Config) (http.RoundTripper, Upgrader, er
 	if config.Proxy != nil {
 		proxy = config.Proxy
 	}
-	upgradeRoundTripper, err := httpstreamspdy.NewRoundTripperWithConfig(httpstreamspdy.RoundTripperConfig{
-		TLS:              tlsConfig,
-		Proxier:          proxy,
-		PingPeriod:       time.Second * 5,
-		UpgradeTransport: nil,
+	upgradeRoundTripper, err := streamspdy.NewRoundTripperWithConfig(streamspdy.RoundTripperConfig{
+		TLS:         tlsConfig,
+		Proxier:     proxy,
+		PingPeriod:  time.Second * 5,
+		DialContext: config.Dial,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -58,7 +58,7 @@ func RoundTripperFor(config *restclient.Config) (http.RoundTripper, Upgrader, er
 	if err != nil {
 		return nil, nil, err
 	}
-	return wrapper, upgradeRoundTripper, nil
+	return wrapper, NewUpgraderForStreaming(upgradeRoundTripper), nil
 }
 
 // dialer implements the httpstream.Dialer interface.
